@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجلّ التسميع</title>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2ee;--card:#fffdf8;--ink:#10251e;--mute:#5d6f67;--line:#ddd3b8;--green:#0c3b2e;--gold:#b08a2e;--gold2:#f0d78c;--bad:#a12f2f}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#06130f;--card:#0c211a;--ink:#f3eede;--mute:#9db3a9;--line:#2b463b;--green:#0f3d2f;--gold:#d9b65c;--gold2:#f6e2a0;--bad:#ff8d85}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Tajawal,Tahoma,sans-serif;padding:16px;max-width:900px;margin:auto}
+header{background:radial-gradient(circle at 50% -40%,#1d6a50,#0c3b2e 55%,#06241b);color:#f6e2a0;text-align:center;padding:34px 16px;border-radius:120px 120px 18px 18px;border:2px solid #c9a44c;outline:1px solid #c9a44c;outline-offset:-8px;box-shadow:0 18px 40px #0004}
+h1{font:700 clamp(2.2rem,9vw,3.6rem)/1.4 "Aref Ruqaa",serif}
+header p{color:#e8efe9}
+.stats{display:flex;gap:8px;margin:14px 0}
+.stats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;color:var(--mute);font-size:.85rem}
+.stats b{display:block;font-size:1.5rem;color:var(--gold)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+input,button,.file{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px}
+button,.file{cursor:pointer;font-weight:500}
+.main{background:linear-gradient(135deg,#f0d78c,#b08a2e);color:#10251e;border:0;font-weight:800}
+#name{flex:1;min-width:180px}
+:focus-visible{outline:3px solid var(--gold)}
+.wrap{overflow-x:auto;background:var(--card);border:2px solid var(--gold);border-radius:18px;box-shadow:0 14px 34px #0003}
+table{width:100%;border-collapse:collapse;text-align:center}
+th{background:var(--green);color:#f6e2a0;padding:12px 8px;min-width:96px}
+th input{background:transparent;border:0;color:inherit;font-weight:800;text-align:center;width:100%;min-width:130px;padding:2px}
+th small{display:block;font-weight:400;color:#cfe0d8}
+th small input{width:52px;min-width:0;border:1px solid #c9a44c88;font-weight:500}
+td{border-top:1px solid var(--line);border-inline-start:1px solid var(--line);padding:8px}
+td.n{position:sticky;right:0;background:var(--card);text-align:right;white-space:nowrap;z-index:1}
+td.n input{border:0;width:130px;font-weight:800;padding:6px}
+.g{width:66px;text-align:center;font-size:1.15rem;font-weight:800;padding:8px 4px}
+.pc{font-weight:800;color:var(--gold);font-size:1.1rem}
+.meter{height:5px;background:var(--line);border-radius:9px;margin-top:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--gold)}
+.x{border:0;background:none;color:var(--bad);padding:4px 8px}
+#msg{min-height:1.5em;color:var(--mute);text-align:center;margin:8px}
+#empty{padding:30px;text-align:center;color:var(--mute)}
+@media print{.bar,.x,#msg,.stats{display:none}header{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><h1>سجلّ التسميع</h1><p>السيرة النبوية والأربعون النووية</p></header>
+<section class="stats">
+<div><b id="sCount">0</b>عدد الطلاب</div>
+<div><b id="sAvg">—</b>المعدّل العام</div>
+<div><b id="sTop">—</b>المتصدّر</div>
+</section>
+<form class="bar" id="add">
+<input id="name" placeholder="اكتب اسم الطالب" aria-label="اسم الطالب">
+<button class="main">إضافة طالب</button>
+<button type="button" id="addSub">إضافة مادة</button>
+</form>
+<div class="wrap"><table id="t"></table><div id="empty">الجدول فاضي، اكتب اسم أول طالب واضغط «إضافة طالب».</div></div>
+<p id="msg" role="status"></p>
+<div class="bar">
+<button id="sort">ترتيب حسب العلامة</button>
+<button id="csv">تنزيل Excel (CSV)</button>
+<button id="save">نسخة احتياطية</button>
+<label class="file">استرجاع نسخة<input type="file" id="load" accept=".json" hidden></label>
+<button id="print">طباعة / PDF</button>
+</div>
+<script>
+const KEY='tasmee-v1', $=id=>document.getElementById(id), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let data={subs:[{id:'s',name:'السيرة النبوية',max:10},{id:'h',name:'الأربعون النووية',max:10}],rows:[]};
+const say=m=>$('msg').textContent=m;
+try{const s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)}catch(e){say('تعذّر قراءة البيانات المحفوظة')}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data));say('تم الحفظ')}catch(e){say('الحفظ غير متاح هنا، نزّل نسخة احتياطية')}}
+const num=v=>parseFloat(String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/,'.'));
+function pct(r){
+ if(!data.subs.some(s=>r.g[s.id]!=null))return null;
+ const got=data.subs.reduce((a,s)=>a+(r.g[s.id]||0),0), max=data.subs.reduce((a,s)=>a+s.max,0);
+ return Math.round(got/max*100);
+}
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function delBtn(label,fn){
+ const b=el('button',{type:'button',className:'x',textContent:'✕',title:label});
+ b.onclick=()=>{if(b.dataset.sure){fn();store();draw()}else{b.dataset.sure=1;b.textContent='تأكيد الحذف؟';setTimeout(()=>{delete b.dataset.sure;b.textContent='✕'},2500)}};
+ return b;
+}
+function stats(){
+ const list=data.rows.map(r=>[r.name,pct(r)]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+ $('sCount').textContent=data.rows.length;
+ $('sAvg').textContent=list.length?Math.round(list.reduce((a,x)=>a+x[1],0)/list.length)+'%':'—';
+ $('sTop').textContent=list.length?list[0][0]:'—';
+}
+function draw(){
+ const head=el('tr',{},el('th',{textContent:'الاسم'}));
+ data.subs.forEach(s=>{
+  const n=el('input',{value:s.name,ariaLabel:'اسم المادة',onchange:e=>{s.name=e.target.value;store()}});
+  const m=el('input',{value:s.max,inputMode:'numeric',ariaLabel:'العلامة العظمى',onchange:e=>{
+   const v=num(e.target.value), high=Math.max(0,...data.rows.map(r=>r.g[s.id]||0));
+   if(v>0&&v>=high){s.max=v;store()}else say('العظمى لازم تكون أكبر من صفر ومن أعلى علامة مسجّلة');
+   draw()}});
+  const th=el('th',{},n,el('small',{},'من ',m));
+  if(data.subs.length>1)th.append(delBtn('حذف المادة',()=>{data.subs=data.subs.filter(x=>x!==s);data.rows.forEach(r=>delete r.g[s.id])}));
+  head.append(th);
+ });
+ head.append(el('th',{textContent:'المجموع %'}),el('th',{className:'x'}));
+ const rows=data.rows.map(r=>{
+  const total=el('td',{className:'pc'});
+  const show=()=>{const p=pct(r),i=el('i');i.style.width=(p||0)+'%';total.replaceChildren(p==null?'—':p+'%',el('div',{className:'meter'},i))};
+  const tr=el('tr',{},el('td',{className:'n'},el('input',{value:r.name,ariaLabel:'الاسم',onchange:e=>{r.name=e.target.value;store();stats()}})));
+  data.subs.forEach(s=>tr.append(el('td',{},el('input',{className:'g',inputMode:'decimal',value:r.g[s.id]??'',ariaLabel:s.name+' '+r.name,onchange:e=>{
+   const t=e.target.value.trim(), v=num(t);
+   if(!t){delete r.g[s.id];store()}
+   else if(v>=0&&v<=s.max){r.g[s.id]=v;e.target.value=v;store()}
+   else{e.target.value=r.g[s.id]??'';say('العلامة لازم تكون بين 0 و '+s.max)}
+   show();stats()}}))));
+  show();
+  tr.append(total,el('td',{},delBtn('حذف الطالب',()=>data.rows=data.rows.filter(x=>x!==r))));
+  return tr;
+ });
+ $('t').replaceChildren(head,...rows);
+ $('empty').hidden=rows.length>0;
+ stats();
+}
+$('add').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim();if(!n)return;data.rows.push({id:uid(),name:n,g:{}});$('name').value='';store();draw()};
+$('addSub').onclick=()=>{data.subs.push({id:uid(),name:'مادة جديدة',max:10});store();draw()};
+$('sort').onclick=()=>{data.rows.sort((a,b)=>(pct(b)??-1)-(pct(a)??-1));store();draw()};
+function download(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});a.click();URL.revokeObjectURL(a.href)}
+$('csv').onclick=()=>{
+ const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+ const lines=[['الاسم',...data.subs.map(s=>s.name+' من '+s.max),'المجموع %'],...data.rows.map(r=>[r.name,...data.subs.map(s=>r.g[s.id]),pct(r)])];
+ download('علامات.csv','\ufeff'+lines.map(l=>l.map(q).join(',')).join('\n'),'text/csv');
+};
+$('save').onclick=()=>download('نسخة-العلامات.json',JSON.stringify(data),'application/json');
+$('load').onchange=async e=>{
+ try{const d=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(d.subs)||!Array.isArray(d.rows))throw 0;
+  data=d;store();draw()}catch(x){say('الملف غير صالح')}
+ e.target.value='';
+};
+$('print').onclick=()=>print();
+draw();
+</script>
+</body>
+</html>
